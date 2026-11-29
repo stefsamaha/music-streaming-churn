@@ -1,0 +1,4 @@
+data/
+*.parquet
+submissions/*.csv
+.ipynb_checkpoints/
