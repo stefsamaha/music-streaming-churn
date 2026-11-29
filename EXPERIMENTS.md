@@ -1,0 +1,5 @@
+| # | Date | Change | CV AUC | OOF BA | Public LB (BA) | Notes |
+|---|---|---|---|---|---|---|
+| 1 | 29/11 | Logistic regression, 44 features, 3 cutoffs | 0.7512 | – | – | baseline, not submitted |
+| 2 | 29/11 | LightGBM default params, probabilities | 0.7539 | – | error | Kaggle needs 0/1, not probabilities |
+| 3 | 29/11 | LightGBM + threshold tuned for balanced accuracy | 0.7539 | 0.6884 | 0.6978 | first valid submission |
