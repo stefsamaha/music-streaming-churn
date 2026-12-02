@@ -16,3 +16,5 @@ and predict new users at the Nov 10 cutoff, which mimics the test situation. Pub
 | 9 | 30/11 | Blend 50% tuned LGBM (3 seeds) + 50% logreg | 0.7642 | 0.6984 | 0.6843 | forward AUC 0.750 -> 0.763, BA 0.694 -> 0.703; LB noise measured (std 0.029) |
 | 10 | 30/11 | 31 daily cutoffs from Oct 11 (was 8 every 3 days), Trial 9 blend | _OOF AUC_ | _OOF BA_ | 0.6826 | forward AUC 0.7535 -> 0.7643, BA 0.6957 -> 0.7062; final model |
 | 11 | 02/12 | Framing test: one row per user, label = churned in log | 0.9977 | 0.9792 | 0.5205 | leakage artifact (cancel mid-session); near-perfect CV, near-random LB; framing rejected |
+| 12 | 02/12 | Check: Trial 3 model, seed 42 -> 7 | _OOF AUC_ | _OOF BA_ | 0.7015 | Trial 3 setup replicates (~0.70): not luck |
+| 13 | 02/12 | Trial 3 setup + Trial 9 blend | _OOF AUC_ | _OOF BA_ | 0.6960 | same ~0.70; setup matters more than model on test; final pick |
