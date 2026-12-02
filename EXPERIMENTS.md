@@ -1,3 +1,8 @@
+# Experiments log
+
+All CV scores use grouped cross-validation (each user in a single fold). "Forward" scores train on cutoffs up to Oct 30
+and predict new users at the Nov 10 cutoff, which mimics the test situation. Public LB = balanced accuracy on Kaggle.
+
 | # | Date | Change | CV AUC | OOF BA | Public LB (BA) | Notes |
 |---|---|---|---|---|---|---|
 | 1 | 29/11 | Logistic regression, 44 features, 3 cutoffs | 0.7512 | – | – | baseline, not submitted |
@@ -8,3 +13,6 @@
 | 6 | 29/11 | Dropped 22 history-dependent totals (41 features) | 0.7608 | 0.6950 | 0.6857 | same as T5 with fewer features; shift not removed; kept as base |
 | 7 | 30/11 | 20-day horizon, 4 cutoffs Oct 21-30, Trial 6 features | 0.7552 | 0.6907 | 0.6719 | worse; only trial with no late cutoff -> recency hypothesis |
 | 8 | 30/11 | Recency study (forward validation): fewer recent cutoffs vs more data | – | – | not submitted | more data wins (+0.028 AUC), recency rejected |
+| 9 | 30/11 | Blend 50% tuned LGBM (3 seeds) + 50% logreg | 0.7642 | 0.6984 | 0.6843 | forward AUC 0.750 -> 0.763, BA 0.694 -> 0.703; LB noise measured (std 0.029) |
+| 10 | 30/11 | 31 daily cutoffs from Oct 11 (was 8 every 3 days), Trial 9 blend | _OOF AUC_ | _OOF BA_ | 0.6826 | forward AUC 0.7535 -> 0.7643, BA 0.6957 -> 0.7062; final model |
+| 11 | 02/12 | Framing test: one row per user, label = churned in log | 0.9977 | 0.9792 | 0.5205 | leakage artifact (cancel mid-session); near-perfect CV, near-random LB; framing rejected |
