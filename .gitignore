@@ -2,3 +2,5 @@ data/
 *.parquet
 submissions/*.csv
 .ipynb_checkpoints/
+.venv/
+__pycache__/
