@@ -20,6 +20,14 @@ FLAGS = {
     "logout": "Logout",
 }
 
+# features that grow with the amount of history observed (Trial 6): excluded from the model
+HISTORY_DEPENDENT = [
+    "song", "thumbs_up", "thumbs_down", "ad", "error", "add_friend", "playlist",
+    "downgrade_page", "submit_downgrade", "upgrade_page", "submit_upgrade", "help", "settings", "logout",
+    "n_events", "n_sessions", "active_days", "listen_hours",
+    "days_since_first", "obs_days", "n_plan_changes", "sess_minutes_max",
+]
+
 
 def load_events(path, logged_in_only=False):
     """Load the event log with only the columns we need, plus 0/1 flags per page type."""

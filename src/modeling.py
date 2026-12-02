@@ -4,6 +4,11 @@ import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score
 from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
 
 META_COLS = ["userId", "target", "cutoff"]
 
@@ -59,3 +64,41 @@ def make_submission(model, test_feats, features, threshold, sample_path, out_pat
     sub[["id", "target"]].to_csv(out_path, index=False)
     print(f"Saved {out_path} | share predicted churn: {sub['target'].mean():.1%}")
     return sub
+
+def make_logreg():
+    """Logistic regression with imputation, log transform of skewed values, and scaling."""
+    return make_pipeline(
+        SimpleImputer(strategy="median"),
+        FunctionTransformer(np.log1p),
+        StandardScaler(),
+        LogisticRegression(max_iter=2000),
+    )
+
+
+def make_lgbm_tuned(seed=42):
+    """Slower, more regularized LightGBM: more, smaller trees, each seeing fewer rows and features."""
+    return make_lgbm(n_estimators=1000, learning_rate=0.015, num_leaves=15, min_child_samples=200,
+                     subsample=0.7, colsample_bytree=0.5, reg_lambda=5.0, random_state=seed)
+
+
+class Blend:
+    """Weighted average of several models' churn probabilities. Works like a single model."""
+
+    def __init__(self, models, weights):
+        self.models = models
+        self.weights = np.array(weights) / np.sum(weights)
+
+    def fit(self, X, y):
+        for model in self.models:
+            model.fit(X, y)
+        return self
+
+    def predict_proba(self, X):
+        p = sum(w * m.predict_proba(X)[:, 1] for m, w in zip(self.models, self.weights))
+        return np.column_stack([1 - p, p])
+
+
+def make_blend():
+    """Trial 9 model: 50% tuned LightGBM averaged over 3 seeds + 50% logistic regression."""
+    lgbm_bag = Blend([make_lgbm_tuned(seed=s) for s in [1, 2, 3]], [1, 1, 1])
+    return Blend([lgbm_bag, make_logreg()], [0.5, 0.5])
