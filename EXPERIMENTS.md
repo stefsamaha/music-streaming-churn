@@ -18,3 +18,5 @@ and predict new users at the Nov 10 cutoff, which mimics the test situation. Pub
 | 11 | 02/12 | Framing test: one row per user, label = churned in log | 0.9977 | 0.9792 | 0.5205 | leakage artifact (cancel mid-session); near-perfect CV, near-random LB; framing rejected |
 | 12 | 02/12 | Check: Trial 3 model, seed 42 -> 7 | _OOF AUC_ | _OOF BA_ | 0.7015 | Trial 3 setup replicates (~0.70): not luck |
 | 13 | 02/12 | Trial 3 setup + Trial 9 blend | _OOF AUC_ | _OOF BA_ | 0.6960 | same ~0.70; setup matters more than model on test; final pick |
+| 14 | 02/12 | 4 non-overlapping cutoffs (Oct 11, 21, 31, Nov 10), 44 features, LightGBM | 0.7471 | 0.6856 | 0.6997 | non-overlap keeps ~0.70; final pick |
+| 15 | 02/12 | Same cutoffs, 63 features, blend | 0.7525 | 0.6898 | 0.6916 | still non-overlap level; extras add nothing visible on test |
