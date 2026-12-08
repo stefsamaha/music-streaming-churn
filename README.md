@@ -3,7 +3,10 @@
 Final project for the X-HEC *Python for Data Science* course, run as a Kaggle competition.
 The goal is to predict which users of a music streaming app will cancel their subscription, using only their activity logs.
 
-**Best public score: 0.7015 balanced accuracy.**
+**Best public score: 0.7026 balanced accuracy** (Part 2, blend of 5 models). Part 1 best: 0.7015.
+
+- **Part 1 (Stefanie Samaha, Trials 1–15):** problem framing, labels, features, models, leaderboard noise study.
+- **Part 2 (Émile Bassil, Trials 16–29):** challenging Part 1's assumptions, see [Part 2](#part-2-challenging-the-assumptions-émile-bassil) and [`reports/report_part2.pdf`](reports/report_part2.pdf).
 
 ---
 
@@ -186,6 +189,43 @@ It is our best explanation, not a proven one.
 
 ---
 
+## Part 2: challenging the assumptions (Émile Bassil)
+
+Part 2 starts from Part 1's best setup (public 0.7015) and two unexplained facts: validation gains never reached the leaderboard, and the model flagged 44–48% of test users versus ~30% of training rows. Full story in [`reports/report_part2.pdf`](reports/report_part2.pdf); every trial is logged in `EXPERIMENTS.md` (Trials 16–29).
+
+**Best public score: 0.7026** (blend of 5 models, notebook 16).
+
+### How Part 2 worked
+- Rebuild a simpler baseline first (32 rate features, same labels): public 0.690, Part 1's level.
+- Change one thing at a time.
+- Judge rankings with a **forward exam on three dates** (Oct 31, Nov 5, Nov 10): learn on earlier cutoffs, predict other users 10 days later. A change is kept only if it helps on all three.
+- Use Kaggle only for what offline cannot judge: the threshold and the definition of the target (the public score carries about ±0.025 of luck).
+
+### What we found
+| Question | Answer |
+|---|---|
+| Is the threshold wrong (too many test users flagged)? | No. Same model, share flagged varied 26–55%: the score peaks at 40–45%, what the threshold already flagged. |
+| Are test users a different population? | Only moderately. The adversarial AUC of 0.98 was an artifact of `active_day_share` (÷40 days at Nov 10 vs ÷50 at Nov 20); without period-based features it is 0.66. |
+| Does the ranking improve? | Yes: cutoffs every 5 days, 31 timing features, a cautious LightGBM, then a blend of 5 different models (forward AUC 0.745 → 0.762). |
+| Is 10 days the right window? | 7, 10 and 14 days score the same; 5 and 20 are worse. |
+| Does cutoff spacing matter (Part 1's overlap hypothesis)? | Not with the same features and model: every 10 vs every 5 days scores 0.693 vs 0.693. |
+| Does a downgrade count as churn? | No: models trained on downgrades score 0.674 / 0.650. Churn = cancellation, as Part 1 assumed. |
+
+### Part 2 files
+```
+├── notebooks/
+│   ├── 15_rebuild_and_diagnose.ipynb   # baseline, threshold study, train vs test check
+│   ├── 16_features_model_blend.ipynb   # timing features, cautious LightGBM, 5-model blend (final)
+│   └── 17_assumption_tests.ipynb       # label window, cutoff spacing, churn definition
+├── src/
+│   ├── features_v2.py                  # loading, labels (any window / definition), 63 features
+│   └── modeling_v2.py                  # models, forward validation, rank blend, submission
+└── reports/report_part2.pdf            # 3-page report of the Part 2 thought process
+```
+Run order: put the Kaggle files in `data/`, then run notebooks 15, 16, 17 (16 saves the tables that 17 reuses). Notebook 16 reproduces the final submission `submissions/16_blend5_top42.csv`.
+
+---
+
 ## Repository structure
 
 ```
@@ -203,10 +243,17 @@ It is our best explanation, not a proven one.
 │   ├── 10_trial_ensemble.ipynb             # Trial 9 + leaderboard noise study
 │   ├── 11_trial_daily_cutoffs.ipynb        # Trial 10
 │   ├── 12_trial_user_end_framing.ipynb     # Trial 11
-│   └── 13_check_seed.ipynb                 # Trials 12-13 (final submissions)
+│   ├── 13_check_seed.ipynb                 # Trials 12-13 (final submissions)
+│   ├── 14_trial_non_overlapping.ipynb      # Trials 14-15
+│   ├── 15_rebuild_and_diagnose.ipynb       # Part 2: Trials 16-19
+│   ├── 16_features_model_blend.ipynb       # Part 2: Trials 20-24, 27 (final submission)
+│   └── 17_assumption_tests.ipynb           # Part 2: Trials 25-26, 29
 ├── src/
 │   ├── features.py             # loading events, labels, features
-│   └── modeling.py             # models, validation, threshold, submission
+│   ├── modeling.py             # models, validation, threshold, submission
+│   ├── features_v2.py          # Part 2: labels for any window/definition, 63 features
+│   └── modeling_v2.py          # Part 2: forward validation on 3 dates, rank blend, submission
+├── reports/report_part2.pdf    # Part 2 report (3 pages)
 ├── submissions/                # generated files (not committed)
 ├── EXPERIMENTS.md              # log of every trial
 ├── requirements.txt
@@ -233,3 +280,4 @@ Download the competition files from Kaggle and put them in `data/`.
 - `02_labeling.ipynb` then `03_features.ipynb` build the labels and base features (saved in `data/`).
 - `13_check_seed.ipynb` produces the two final submissions in `submissions/`.
 - The other notebooks reproduce each trial. Notebook 06 saves feature tables reused by notebooks 07 to 12.
+- Part 2: run `15`, `16`, `17` in order. `16_features_model_blend.ipynb` produces the best submission (`submissions/16_blend5_top42.csv`).

@@ -23,3 +23,28 @@ and predict new users at the Nov 10 cutoff, which mimics the test situation. Pub
 
 **Overall pattern:** all five submissions with non-overlapping label windows (Trials 3, 12, 13, 14, 15) scored 0.69 to 0.70;
 all five with overlapping windows (Trials 4, 5, 6, 9, 10) scored 0.683 to 0.687.
+
+---
+
+## Part 2 (Émile): challenging the assumptions
+
+"Forward AUC" = mean over three evaluation dates (Oct 31, Nov 5, Nov 10): train on earlier cutoffs, predict users not seen in training. Public LB = balanced accuracy on Kaggle. Unless stated, submissions flag a fixed share of test users (the riskiest X%).
+
+| # | Date | Change | Forward AUC | Public LB (BA) | Notes |
+|---|---|---|---|---|---|
+| 16 | 07/12 | Rebuilt baseline: 32 rate features (no lifetime totals), 3 cutoffs, default LightGBM, 40% flagged | 0.745 | 0.6899 | Part 1 level reproduced with a simpler pipeline (nb 15) |
+| 17 | 07/12 | Same model, share flagged 26 / 32 / 45 / 50 / 55% | – | 0.663 / 0.675 / 0.688 / 0.680 / 0.675 | Peak at 40–45%: the threshold is not the problem (nb 15) |
+| 18 | 07/12 | Adversarial check, train users at Nov 10 vs test users at Nov 20 | adv. AUC 0.98 → 0.66 | – | 0.98 comes from `active_day_share` (÷40 vs ÷50 days); test users only moderately more engaged (nb 15) |
+| 19 | 07/12 | Training rows re-weighted by test-likeness (adversarial odds) | – | 0.6841 | Rejected |
+| 20 | 08/12 | Cutoffs every 5 days (7 cutoffs, 2.3× rows) | 0.754 | – | (nb 16) |
+| 21 | 08/12 | + 31 timing features (last 3 days, days since key events, sessions, gaps, plan changes) | 0.756 | – | (nb 16) |
+| 22 | 08/12 | + cautious LightGBM (15 leaves, 200 rows/leaf, 50% features/tree, λ=5, 1,200 trees) | 0.760 | 0.6948 (40%) / 0.6927 (42%) / 0.6915 (45%) | Best single model, ahead on every date (nb 16) |
+| 23 | 08/12 | Part 1 model (44 features) replicated; alone at 42% | 0.742 | 0.6927 | Same public score as ours |
+| 24 | 08/12 | Rank blend Part 1 model + ours, 42% | 0.759 | **0.7026** | Two different models beat each one on Kaggle |
+| 25 | 08/12 | Our model with cutoffs every 10 days (no overlapping windows) | – | 0.6932 | Same features and model, only the spacing changes: no difference. The overlap pattern noted after Trial 15 is more likely due to the features/model of those trials than to the spacing (nb 17) |
+| 26 | 08/12 | Label window 5 / 7 / 14 / 20 days (instead of 10) | – | 0.688 / 0.697 / 0.693 / 0.685 | 7–14 days equal, 10 kept (nb 17) |
+| 27 | 08/12 | Rank blend of 5 models (Part 1 features ×2 spacings, ours 10d and 7d windows, logistic regression), 42% | **0.762** | **0.7026** | Best offline on average; **final choice** (nb 16) |
+| 28 | 08/12 | Exploratory: train only on users active after the cutoff; CatBoost; a cutoff every day; user id / device / location / gender | −0.015 / −0.004 / +0.002 / no signal | – | All rejected (offline scripts, not in notebooks) |
+| 29 | 08/12 | Churn definition: train on "cancel **or** downgrade" / "downgrade only" | see nb 17 | 0.6739 / 0.6500 | Both worse: on Kaggle churn = cancellation (nb 17) |
+
+**Part 2 conclusion.** The threshold and the target definition of Part 1 were right. What improved the score was a better ranking: timing features, a cautious model and, above all, blending different models (0.693 → 0.7026). Final selected submissions: Trial 27 (5-model blend) and Trial 24 (2-model blend).
