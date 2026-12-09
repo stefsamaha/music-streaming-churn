@@ -1,0 +1,191 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{titling}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\droptitle}{-5em}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\paragraph}{0pt}{4pt}{0.6em}
+
+\title{\textbf{Predicting Churn on a Music Streaming Service}\\[0.25em]
+  \large Part 2: challenging the assumptions}
+\author{\'Emile Bassil \\
+  \small Continues Part 1 by Stefanie Samaha (Trials 1--15)}
+\date{X-HEC \emph{Python for Data Science}, December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-2.8em}
+
+\begin{abstract}
+\noindent Part 1 established a cutoff-based labelling scheme that reproduces the test situation at training time and reached a public balanced accuracy of 0.7015 with a LightGBM on 44 features. Two observations stayed unexplained: validation gains did not transfer to the leaderboard, and the model flagged 44--48\% of test users against roughly 30\% of training rows. Part 2 revisits those observations. We show that the flagged share was already at its optimum (the public score peaks between 40\% and 45\%), that the apparent train-test gap was dominated by an arithmetic artifact rather than a population shift, and that the main remaining lever was the ranking itself. A rank blend of five diverse models, flagging the riskiest 42\% of test users, reaches \textbf{0.7026} public balanced accuracy.
+\end{abstract}
+
+\section{Starting point}
+
+Part 1 turned the event log into one row per (user, cutoff) pair: features are computed from events strictly before the cutoff, and the label is 1 if the user cancels within 10 days after it. A LightGBM on 44 features with 3 cutoffs 10 days apart reached a public balanced accuracy of 0.6978--0.7015. Later trials improved the grouped cross-validation score but not the public leaderboard, and two facts stayed unexplained: why validation and Kaggle disagreed, and why the model flagged 44--48\% of test users when only approximately 30\% of training rows carried the positive label.
+
+\section{Method}
+
+We revisit the problem under four principles.
+
+\begin{itemize}
+\item \textbf{Rebuild before changing.} A simpler baseline (32 rate features, same labels, 3 cutoffs) is rebuilt and submitted first. It scores \textbf{0.6899}, matching Part 1's level, and becomes the reference for every subsequent change.
+\item \textbf{One change at a time.} Every modification is logged separately in \texttt{EXPERIMENTS.md} (Trials 16--29).
+\item \textbf{Offline judgement on three dates.} A forward-validation exam trains on cutoffs whose label window ends on or before an evaluation date $d$ and scores other users at $d$, for $d \in \{$31~October, 5~November, 10~November$\}$. A change is kept only if the AUC improves on all three dates.
+\item \textbf{Leaderboard for what offline cannot judge.} With approximately 170 churners among the 2{,}904 test users, the public score carries roughly $\pm 0.025$ of sampling noise and cannot adjudicate gains of order 0.01. It is used only for the share of users to flag and for the definition of the target.
+\end{itemize}
+
+\section{Diagnosis}
+
+\paragraph{Is the threshold wrong?} If the model over-rated test users, flagging fewer of them should improve the score. We held the ranking fixed (the baseline LightGBM on 32 rate features) and submitted six files that differ only in the share flagged. The public score peaks between 40\% and 45\% (Figure~\ref{fig:share}) and drops away from the plateau: 0.663 at 26\% and 0.675 at 55\%. The threshold was already at the correct place. All subsequent Part 2 submissions flag a fixed 42\% of test users, inside the plateau.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.52\textwidth]{fig_share.pdf}
+\caption{Public balanced accuracy of a fixed model as a function of the share of test users flagged as churners. The plateau at 40--45\% motivates the 42\% used in every Part 2 submission.}
+\label{fig:share}
+\end{figure}
+
+\paragraph{Are test users a different population?} An adversarial classifier trained to distinguish ``training user at 10~November'' from ``test user at 20~November'' reached AUC \textbf{0.98}, suggesting two very different populations. A one-feature-at-a-time analysis showed that \texttt{active\_day\_share} alone reaches 0.98: the quantity is active days divided by days observed, and the denominator is 40 for training rows at 10~November and 50 for test users at 20~November, placing the two sets on different numerical grids. Removing the five features that depend on the length of the observation period drops the adversarial AUC to \textbf{0.66}: test users are moderately more engaged, not a different population.
+
+The remaining levers were therefore the \emph{ranking} of users and the \emph{assumptions} about the target.
+
+\section{Ranking: features, model and blend}
+
+Table~\ref{tab:forward} reports the mean forward AUC on the three evaluation dates. Each row adds one change to the row above it.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Setup} (each row adds one change) & \textbf{31 Oct} & \textbf{5 Nov} & \textbf{10 Nov} & \textbf{Mean} \\
+\midrule
+32 rate features, default LightGBM, cutoffs every 10 days & 0.7296 & 0.7496 & 0.7565 & 0.7453 \\
+\quad cutoffs every 5 days (2.3$\times$ more rows) & 0.7383 & 0.7611 & 0.7614 & 0.7536 \\
+\quad + 31 timing features & 0.7403 & 0.7627 & 0.7650 & 0.7560 \\
+\quad + cautious LightGBM & 0.7490 & 0.7649 & 0.7647 & 0.7595 \\
+\quad rank blend of five members & 0.7491 & 0.7668 & 0.7685 & \textbf{0.7615} \\
+\bottomrule
+\end{tabular}
+\caption{Forward AUC on the three evaluation dates. Tree-model rows use a single seed each; the final submissions below average five seeds per tree member.}
+\label{tab:forward}
+\end{table}
+
+The 31 timing features cover activity in the last three days, days since the last downgrade, error and help visit, session length, gaps between active days and plan changes. The cautious LightGBM uses 15 leaves, 200 rows per leaf, 50\% of features per tree, $\lambda = 5$ and 1{,}200 trees at learning rate 0.01.
+
+The rank blend averages five members that differ in features, model family or label window:
+
+\begin{itemize}
+\item \textbf{S} and \textbf{S5}: default LightGBM on Part 1's 44 features, with cutoffs every 10 days and every 5 days respectively.
+\item \textbf{V}: cautious LightGBM on the 63 features (32 rate + 31 timing), 10-day label window.
+\item \textbf{V7}: same as V, with a 7-day label window.
+\item \textbf{L}: logistic regression on the 63 features, median-imputed, signed-log transformed and standardised.
+\end{itemize}
+
+Tree members average five seeds in the final submission. The blend averages percentile ranks, not raw probabilities, so that no member dominates through its probability scale. The members' Spearman correlations on the test set range from 0.88 to 0.99; the disagreement is partial but systematic, so their mistakes partly cancel. On Kaggle (42\% flagged), member V alone and member S alone both score 0.6927; the two-model blend (S + V) and the five-model blend both score \textbf{0.7026}.
+
+\section{Assumptions about the target}
+
+The target of the competition is not explicitly stated. Part 1 assumed ``cancels within 10 days''. A different window or definition is a different question, so offline AUC cannot compare them; each alternative was therefore trained with the same cautious LightGBM and submitted at 42\% flagged (Table~\ref{tab:window}).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Label window (days)} & 5 & 7 & 10 & 14 & 20 & 10 (cutoffs every 10 days) \\
+\midrule
+Public balanced accuracy & 0.688 & 0.697 & 0.693 & 0.693 & 0.685 & 0.693 \\
+\bottomrule
+\end{tabular}
+\caption{Effect of the label window length and of cutoff spacing on the public balanced accuracy.}
+\label{tab:window}
+\end{table}
+
+\paragraph{Window.} 7, 10 and 14 days score equivalently; 5 and 20 days are measurably worse. The 10-day assumption is defensible within this interval.
+
+\paragraph{Cutoff spacing.} With the same features and model, cutoffs every 10 days (non-overlapping 10-day label windows) and cutoffs every 5 days (overlapping windows) score within $5 \times 10^{-4}$ of each other, well inside leaderboard noise. The pattern noted in Part 1, that submissions with overlapping windows tended to score lower, is unlikely to be driven by the overlap itself; it is more consistent with noise and with the confounded design choices across Part 1's Trials 4--10.
+
+\paragraph{Definition of churn.} The task description refers to users who ``cancel their subscription''. For a paid user, a downgrade to the free tier also ends the paid subscription; downgrades occur at a frequency comparable to cancellations and would have doubled the share of positives, which would also have explained the 40--45\% plateau. Training on ``cancel or downgrade'' and on ``downgrade only'' scored \textbf{0.6739} and \textbf{0.6500}, decisively lower than the 0.6927 cancellation reference. On this dataset, churn means cancellation.
+
+\section{Tested and rejected}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{4.9cm}p{5cm}p{5.7cm}@{}}
+\toprule
+\textbf{Idea} & \textbf{Motivation} & \textbf{Outcome} \\
+\midrule
+Re-weight training rows by test-likeness (adversarial odds) & Account for the moderate train-test shift & Public 0.6841, below the 0.6899 baseline \\
+Train only on users active after the cutoff & Mimic the implicit test-set selection & Forward AUC lower by 0.01--0.02 \\
+CatBoost in place of LightGBM & Often competitive on small tabular data & Forward AUC 0.756 vs 0.760 (V) \\
+One cutoff per day (four times more rows) & More training data helped in Part 1 & Forward AUC $+0.002$, within noise \\
+User id, device, location, gender, HTTP status & Possible hidden signal & No measurable effect on churn rate \\
+\bottomrule
+\end{tabular}
+\caption{Ideas that were plausible on inspection but did not survive validation.}
+\label{tab:rejected}
+\end{table}
+
+\section{Conclusion}
+
+The two selected submissions are the five-model rank blend and the S + V two-model blend; both score 0.7026 on the public leaderboard. The five-model blend is listed first because it is the only setup that is best on average on the three forward evaluation dates; the two-model blend is retained as a second submission because it is the smallest blend with no feature or window overlap between its members. Given the $\pm 0.025$ of public noise, the private leaderboard is likely to re-order the top entries, and the top public scores (around 0.728) are reached by teams with up to hundreds of submissions.
+
+Four methodological points stand out:
+
+\begin{itemize}
+\item The decision threshold and the target definition should be verified on the leaderboard \emph{before} tuning the model: both are cheap to test and binary in effect.
+\item A striking diagnostic (adversarial AUC 0.98) may reduce to an arithmetic artifact; feature contributions should be examined one at a time.
+\item Every modelling decision should be judged on several held-out dates, not on a single validation split or a single leaderboard score.
+\item A blend of diverse models outperformed the strongest single model both offline and on Kaggle; model diversity contributed more than further per-model tuning.
+\end{itemize}
+
+\paragraph{Reproducibility.} All results are produced by \texttt{notebooks/15\_rebuild\_and\_diagnose.ipynb}, \texttt{16\_features\_model\_blend.ipynb} and \texttt{17\_assumption\_tests.ipynb}, with helpers in \texttt{src/features\_v2.py} and \texttt{src/modeling\_v2.py}. Trials 16--29 of \texttt{EXPERIMENTS.md} record every submission and its public score. Analysis and code were developed with the assistance of an AI pair programmer (Claude).
+
+\appendix
+
+\section*{Appendix: every Part 2 submission, in order}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{5.2cm}p{4.8cm}p{2.7cm}p{3.1cm}@{}}
+\toprule
+\textbf{Submission (notebook)} & \textbf{Question asked} & \textbf{Public BA} & \textbf{Decision} \\
+\midrule
+Rebuilt baseline, 40\% flagged (15) & Does the simpler pipeline reach Part 1's level? & 0.6899 & New reference \\
+Same model, 26\% / 32\% flagged (15) & Is the model over-rating test users? & 0.6625 / 0.6750 & Flagging fewer is worse \\
+Same model, 45\% / 50\% / 55\% flagged (15) & Where does the score peak? & 0.6884 / 0.6802 / 0.6747 & Peak at 40--45\%; keep the threshold \\
+Training users re-weighted by test-likeness & Does matching the test population help? & 0.6841 & Rejected \\
+V (63 features, cautious LightGBM), 40\% / 45\% (16) & Do the offline gains transfer? & 0.6948 / 0.6915 & Kept \\
+V alone, S alone, 42\% (16) & Common reference for blending tests & 0.6927 / 0.6927 & Equal \\
+Rank blend S + V, 42\% (16) & Do two different models beat each one? & \textbf{0.7026} & Yes \\
+V with cutoffs every 10 days (17) & Do overlapping windows hurt? & 0.6932 & No difference \\
+Windows 5 / 7 / 14 / 20 days (17) & Is 10 days the right horizon? & 0.6883 / 0.6972 / 0.6927 / 0.6850 & 7--14 days equal; keep 10 \\
+Rank blend of five models, 42\% (16) & Best offline blend & \textbf{0.7026} & Final choice \\
+Trained on cancel or downgrade (17) & Does a downgrade count as churn? & 0.6739 & No \\
+Trained on downgrade only (17) & Decisive test of the definition & 0.6500 & No; churn $=$ cancellation \\
+\bottomrule
+\end{tabular}
+\caption{Every Part 2 submission, in order. Public balanced accuracy returned by Kaggle; the decision column states what was kept for the next step.}
+\label{tab:appendix}
+\end{table}
+
+\paragraph{How to read the public scores.} Balanced accuracy is the mean of the recall on churners and the recall on non-churners; a trivial constant prediction scores 0.5. Approximately 170 of the 2{,}904 test users are churners, and only a subset of them count in the public split, so a single public score carries roughly $\pm 0.025$ of sampling noise. Two files compared on the same public users are less noisy than that, and the noise decreases further when they disagree on many users --- the downgrade-only submission changes the prediction for about 16\% of users, which is why the resulting drop is decisive.
+
+\end{document}
