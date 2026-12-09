@@ -45,7 +45,7 @@ Two observations from the exploration shaped the project. First, \textbf{test us
 
 \section{Labels that reproduce the test situation}
 
-The obvious framing (one row per user, label = cancelled during the log) is unusable: it reached 0.998 cross-validated AUC and \textbf{0.52} on Kaggle. A churner's history ends at their cancellation, so the model learns ``recently silent'', a signal that cannot exist for test users who are, by construction, still subscribed.
+The obvious framing (one row per user, label = cancelled during the log) is unusable: it reached 0.998 cross-validated AUC and \textbf{0.52} on Kaggle. A churner's history ends at the moment they cancel, usually in the middle of a session, so their final days look unusually active (median 184 songs and 0.0 days since the last event in the last week, against 36 and 4.2 for users who stayed). The model learns that ending, which cannot exist for test users, who are still subscribed.
 
 We therefore \emph{rewind time} inside the training log (Figure~\ref{fig:cutoff}). At a cutoff date $C$, each user still subscribed is described with events strictly before $C$ only, and labelled 1 if they cancel in $[C, C+10\text{ days})$. Cutoffs every 5 days from 11~October to 10~November (the last whose window ends inside the log) give 106{,}445 rows with about 5\% positives. A user appears at several cutoffs, so all their rows are kept in the same cross-validation fold.
 
@@ -93,11 +93,11 @@ Timing (31) & activity in the last 3 days; days since last downgrade, error, hel
 
 \paragraph{The leaderboard cannot rank models.} We simulated the public score by evaluating the same out-of-fold predictions on random subsets of validation users. Assuming the public split is half of the test set, the score of a single model has a standard deviation of about 0.03, and the difference between two models scored on the \emph{same} users still has a 95\% range of about $\pm 0.03$. Most improvements on this task are of order 0.01, so the leaderboard was used only for questions offline validation cannot answer: the target definition and window (Section~2) and the share of users to flag (Section~6).
 
-\paragraph{Forward exam on three dates.} To compare models we train on cutoffs whose label window ends before an evaluation date $d$ and predict the rows of \emph{other} users at $d$ (five user folds), for $d\in\{$31~Oct, 5~Nov, 10~Nov$\}$. This mimics the test situation: past to future, unseen people. A change is kept only if it improves the AUC on all three dates.
+\paragraph{Forward exam on three dates.} To compare models we train on cutoffs whose label window ends before an evaluation date $d$ and predict the rows of \emph{other} users at $d$ (five user folds), for $d\in\{$31~Oct, 5~Nov, 10~Nov$\}$. This mimics the test situation: past to future, unseen people. A change is kept only if it improves the mean AUC and is not clearly worse on any date.
 
 \section{Ranking: model and blend}
 
-The main learner is LightGBM. A \textbf{cautious} configuration (15 leaves, at least 200 rows per leaf, half of the features per tree, $\lambda=5$, 1{,}200 trees at learning rate 0.01) beats the default one on every date. A logistic regression on median-imputed, signed-log-transformed and standardised features is weaker alone but makes different mistakes (Spearman correlation 0.91 with the cautious LightGBM on test).
+The main learner is LightGBM. A \textbf{cautious} configuration (15 leaves, at least 200 rows per leaf, half of the features per tree, $\lambda=5$, 1{,}200 trees at learning rate 0.01) beats the default one on average and on the two earlier dates, and matches it on 10 November. A logistic regression on median-imputed, signed-log-transformed and standardised features is weaker alone but makes different mistakes (Spearman correlation 0.91 with the cautious LightGBM on test).
 
 The final blend averages the \textbf{percentile ranks} of five members that differ by features, model family or label window, so that no member dominates through its probability scale:
 \textbf{S} and \textbf{S5}, a default LightGBM on our earlier 44-feature set (which still contains lifetime totals) with cutoffs every 10 and every 5 days;
@@ -155,5 +155,7 @@ Both blends reach \textbf{0.7026}, against 0.6927 for each of their members alon
 \section{Conclusion}
 
 The largest gain came from the framing: labels built at past cutoffs turned a leaking setup (0.52) into a usable one (about 0.70). Two smaller, leaderboard-calibrated choices followed: flagging the riskiest 40 to 45\% of users rather than relying on a validation threshold, and keeping cancellation over a 10-day window as the target. The last steps came from a better ranking (more cutoffs, timing features, a cautious model and a rank blend of diverse members), raising the forward AUC from 0.745 to 0.762 and the public score to 0.7026. Because the public leaderboard is too noisy to confirm gains of this size, every modelling decision was taken on the three-date forward exam; we consider that discipline, more than any single score, the main outcome of the project.
+
+\paragraph{AI assistance.} Analysis and code were developed with the help of an AI pair programmer (Claude); the authors are responsible for every decision, number and claim in this report.
 
 \end{document}

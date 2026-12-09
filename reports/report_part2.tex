@@ -48,7 +48,7 @@ We revisit the problem under four principles.
 \begin{itemize}
 \item \textbf{Rebuild before changing.} A simpler baseline (32 rate features, same labels, 3 cutoffs) is rebuilt and submitted first. It scores \textbf{0.6899}, matching Part 1's level, and becomes the reference for every subsequent change.
 \item \textbf{One change at a time.} Every modification is logged separately in \texttt{EXPERIMENTS.md} (Trials 16--29).
-\item \textbf{Offline judgement on three dates.} A forward-validation exam trains on cutoffs whose label window ends on or before an evaluation date $d$ and scores other users at $d$, for $d \in \{$31~October, 5~November, 10~November$\}$. A change is kept only if the AUC improves on all three dates.
+\item \textbf{Offline judgement on three dates.} A forward-validation exam trains on cutoffs whose label window ends on or before an evaluation date $d$ and scores other users at $d$, for $d \in \{$31~October, 5~November, 10~November$\}$. A change is kept only if it improves the mean AUC and is not clearly worse on any date.
 \item \textbf{Leaderboard for what offline cannot judge.} With approximately 170 churners among the 2{,}904 test users, the public score carries roughly $\pm 0.025$ of sampling noise and cannot adjudicate gains of order 0.01. It is used only for the share of users to flag and for the definition of the target.
 \end{itemize}
 
